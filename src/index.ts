@@ -6,13 +6,34 @@ import { renderScreen } from './ui/cli.ui';
 import { getQuestData } from './utils/helpers';
 import { ActiveQuest, UserInfo } from './types/quest.types';
 
-const client = new ClientQuest(process.env.TOKEN as string);
+const token = process.env.TOKEN?.trim();
+
+if (!token) {
+	console.error(chalk.red('Missing TOKEN in .env.'));
+	process.exit(1);
+}
+
+const client = new ClientQuest(token);
 
 let activeQuests: ActiveQuest[] = [];
+let isReady = false;
+
+client.websocketManager.on('error', ({ error }) => {
+	console.error(chalk.red('Discord gateway error:'), error.message);
+});
+
+client.websocketManager.on('closed', ({ code }) => {
+	if (!isReady) {
+		console.error(chalk.red(`Discord gateway closed before ready. Code: ${code}`));
+	}
+});
+
+logUpdate(chalk.cyan('⏳ Connecting to Discord gateway...'));
 
 client.once(
 	GatewayDispatchEvents.Ready,
 	async ({ data }: { data: { user: UserInfo } }) => {
+		isReady = true;
 		logUpdate(chalk.cyan('⏳ Fetching quests...'));
 		await client.fetchQuests();
 
